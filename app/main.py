@@ -57,6 +57,9 @@ def health():
         logger.error(f"Healthcheck failed: {exc}")
         raise HTTPException(status_code=503, detail="Database unavailable")
 
+@app.get("/ping")
+def ping():
+    return {"status": "pong"}
 
 @app.get("/tasks")
 def list_tasks():
