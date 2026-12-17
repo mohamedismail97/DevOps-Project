@@ -1,0 +1,34 @@
+---
+- name: Configure TaskFlow Linux Host
+  hosts: local
+  become: true
+
+  tasks:
+    - name: Ensure base packages are installed
+      dnf:
+        name:
+          - git
+          - curl
+          - nginx
+        state: present
+
+    - name: Ensure /app/taskflow-devops exists with jenkins ownership
+      file:
+        path: /app/taskflow-devops
+        state: directory
+        owner: jenkins
+        group: jenkins
+        mode: "0755"
+        recurse: false
+
+    - name: Ensure jenkins user is in docker group
+      user:
+        name: jenkins
+        groups: docker
+        append: true
+
+    - name: Ensure Nginx is enabled and running
+      service:
+        name: nginx
+        state: started
+        enabled: true
