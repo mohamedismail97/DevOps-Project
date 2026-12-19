@@ -1,7 +1,10 @@
+import json
 import logging
+import time
+import uuid
 import os
 import psycopg2
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request
 from pydantic import BaseModel
 
 logging.basicConfig(
@@ -9,8 +12,15 @@ logging.basicConfig(
     format="%(asctime)s | %(levelname)s | %(message)s",
 )
 logger = logging.getLogger("taskflow")
+logger.setLevel(logging.INFO)
+if not logger.handlers:
+    handler = logging.StreamHandler()
+    handler.setFormatter(logging.Formatter("%(message)s"))
+    logger.addHandler(handler)
+logger.propagate = False
 
 app = FastAPI(title="TaskFlow API")
+
 
 
 class TaskCreate(BaseModel):
@@ -25,7 +35,21 @@ def get_conn():
         user=os.getenv("DB_USER", "taskflow_user"),
         password=os.getenv("DB_PASSWORD", "change_me"),
     )
-
+@app.middleware("http")
+async def observability_middleware(request: Request, call_next):
+    req_id = request.headers.get("X-Request-ID") or str(uuid.uuid4())
+    start = time.perf_counter()
+    response = await call_next(request)
+    duration_ms = round((time.perf_counter() - start) * 1000, 2)
+    response.headers["X-Request-ID"] = req_id
+    logger.info(json.dumps({
+        "request_id": req_id,
+        "method": request.method,
+        "path": request.url.path,
+        "status_code": response.status_code,
+        "duration_ms": duration_ms,
+    }))
+    return response
 
 @app.on_event("startup")
 def init_db():
